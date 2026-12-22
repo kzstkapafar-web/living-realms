@@ -28,6 +28,18 @@ public class ResidentRegistry extends SavedData {
     private long lastDay = -1;
     private ListTag history = new ListTag(); // летопись мира
 
+    private long lastArrival = -1;
+
+    /** Не чаще раза в три игровых дня и не больше шести поселений. */
+    public boolean readyForArrival(long now) {
+        return factions.size() < 6 && (lastArrival < 0 || now - lastArrival > 72000);
+    }
+
+    public void arrived(long now) {
+        lastArrival = now;
+        setDirty();
+    }
+
     public void chronicle(String event) {
         history.add(StringTag.valueOf(event));
         while (history.size() > 50) history.remove(0);
@@ -203,6 +215,7 @@ public class ResidentRegistry extends SavedData {
                             registry.relations = tag.getCompound("relations");
                             registry.lastDay = tag.getLong("lastDay");
                             registry.history = tag.getList("history", Tag.TAG_STRING);
+                            if (tag.contains("lastArrival")) registry.lastArrival = tag.getLong("lastArrival");
                             return registry;
                         }),
                 "livingrealms_residents");
@@ -226,6 +239,7 @@ public class ResidentRegistry extends SavedData {
         tag.put("relations", relations.copy());
         tag.putLong("lastDay", lastDay);
         tag.put("history", history.copy());
+        tag.putLong("lastArrival", lastArrival);
         return tag;
     }
 }

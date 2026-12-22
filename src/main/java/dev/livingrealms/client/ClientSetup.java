@@ -13,8 +13,8 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 @EventBusSubscriber(modid = LivingRealms.ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ClientSetup {
-    private static final ResourceLocation SKIN =
-            ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
+    private static final String[] SKINS =
+            {"alex", "ari", "efe", "kai", "makena", "noor", "steve", "sunny", "zuri"};
 
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -22,7 +22,10 @@ public class ClientSetup {
                 new HumanoidMobRenderer<Resident, HumanoidModel<Resident>>(
                         context, new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER)), 0.5f) {
                     @Override
-                    public ResourceLocation getTextureLocation(Resident entity) { return SKIN; }
+                    public ResourceLocation getTextureLocation(Resident entity) {
+                        String skin = SKINS[Math.floorMod(entity.getUUID().hashCode(), SKINS.length)];
+                        return ResourceLocation.withDefaultNamespace("textures/entity/player/wide/" + skin + ".png");
+                    }
                 });
     }
 }

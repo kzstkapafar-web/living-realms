@@ -27,7 +27,8 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import java.util.UUID;
 
 public class Resident extends PathfinderMob implements InventoryCarrier {
-    private static final String[] NAMES = {"Ратибор", "Милана", "Добрыня", "Веслава", "Горислав", "Забава", "Мирон", "Ясна"};
+    private static final String[] NAMES = {"Ратибор", "Милана", "Добрыня", "Веслава", "Горислав", "Забава", "Мирон", "Ясна",
+            "Всеволод", "Лада", "Ставр", "Рада", "Тихомир", "Злата", "Борислав", "Мила"};
 
     private final SimpleContainer inventory = new SimpleContainer(9);
     private UUID residentId;
@@ -69,6 +70,14 @@ public class Resident extends PathfinderMob implements InventoryCarrier {
         inventory.clearContent(); // младенец не приносит хлеб из ниоткуда
         setScale(0.6);
         social.remember("Родился в этом поселении");
+        store(true);
+    }
+
+    void settle(BlockPos camp, Profession job, int faction) {
+        home = camp;
+        profession = job;
+        social.faction = faction;
+        social.remember("Пришёл в эти земли с путниками");
         store(true);
     }
 

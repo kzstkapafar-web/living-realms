@@ -11,6 +11,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
@@ -33,6 +34,7 @@ public class LivingRealms {
     public LivingRealms(IEventBus bus) {
         ENTITIES.register(bus);
         ITEMS.register(bus);
+        NeoForge.EVENT_BUS.addListener((LevelTickEvent.Post e) -> Arrivals.tick(e.getLevel()));
         // /livingrealms war: сразу начать войну, чтобы не ждать дипломатии
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> e.getDispatcher().register(
                 Commands.literal("livingrealms")
