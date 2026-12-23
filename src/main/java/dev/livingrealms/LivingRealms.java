@@ -1,6 +1,8 @@
 package dev.livingrealms;
 
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
@@ -31,6 +33,11 @@ public class LivingRealms {
     public static final DeferredItem<Item> EGG = ITEMS.register("resident_spawn_egg",
             () -> new DeferredSpawnEggItem(RESIDENT, 0x6b4a2f, 0xd9b38c, new Item.Properties()));
 
+    private static int build(CommandSourceStack source, Blueprint.Kind kind) {
+        Blueprint.paste(source.getLevel(), kind, BlockPos.containing(source.getPosition()).offset(3, 0, 3));
+        return 1;
+    }
+
     public LivingRealms(IEventBus bus) {
         ENTITIES.register(bus);
         ITEMS.register(bus);
@@ -38,6 +45,9 @@ public class LivingRealms {
         // /livingrealms war: сразу начать войну, чтобы не ждать дипломатии
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> e.getDispatcher().register(
                 Commands.literal("livingrealms")
+                        .then(Commands.literal("build").requires(s -> s.hasPermission(2))
+                                .then(Commands.literal("house").executes(c -> build(c.getSource(), Blueprint.Kind.HOUSE)))
+                                .then(Commands.literal("well").executes(c -> build(c.getSource(), Blueprint.Kind.WELL))))
                         .then(Commands.literal("history").executes(context -> {
                             String text = ResidentRegistry.get(context.getSource().getLevel()).history();
                             context.getSource().sendSuccess(() -> Component.literal(text), false);

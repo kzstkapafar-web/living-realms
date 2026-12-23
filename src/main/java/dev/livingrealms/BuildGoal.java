@@ -7,7 +7,6 @@ import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
@@ -16,19 +15,17 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
-import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.List;
 
 /**
- * Строит дом 5x5 из досок. Прогресс не хранится: следующий блок это первое пустое
+ * Строит дома и колодцы по чертежам из Blueprint. Прогресс не хранится: следующий блок это первое пустое
  * место в чертеже, поэтому строитель сам чинит повреждённые стены и крышу.
  */
 public class BuildGoal extends Goal {
-    private static final List<BlockPos> BLUEPRINT = blueprint();
-
     private final Resident resident;
     private BlockPos place;  // куда ставить блок
+    private String wanted;   // какой блок нужен
+    private Blueprint.Kind kind = Blueprint.Kind.HOUSE; // над чем идёт работа
     private BlockPos barrel; // откуда взять бревно
     private BlockPos origin; // угол дома, над которым идёт работа
     private int ticks;
@@ -37,20 +34,6 @@ public class BuildGoal extends Goal {
     public BuildGoal(Resident resident) {
         this.resident = resident;
         setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
-    }
-
-    private static List<BlockPos> blueprint() {
-        List<BlockPos> blocks = new ArrayList<>();
-        for (int y = 0; y < 3; y++)
-            for (int x = 0; x < 5; x++)
-                for (int z = 0; z < 5; z++) {
-                    boolean wall = x == 0 || x == 4 || z == 0 || z == 4;
-                    boolean door = z == 0 && x == 2 && y < 2;
-                    if (wall && !door) blocks.add(new BlockPos(x, y, z));
-                }
-        for (int x = 0; x < 5; x++)
-            for (int z = 0; z < 5; z++) blocks.add(new BlockPos(x, 3, z));
-        return List.copyOf(blocks);
     }
 
     @Override
@@ -66,17 +49,26 @@ public class BuildGoal extends Goal {
         place = null;
         barrel = null;
 
-        // сначала чинить готовые дома
-        for (long house : registry.houses()) {
-            BlockPos pos = BlockPos.of(house);
-            if (pos.closerThan(resident.home(), 24) && pickMissing(pos)) break;
+        // сначала чинить готовое
+        for (Blueprint.Kind type : Blueprint.Kind.values()) {
+            for (long done : registry.built(type)) {
+                BlockPos pos = BlockPos.of(done);
+                if (place == null && pos.closerThan(resident.home(), 32)) pickMissing(pos, type);
+            }
         }
         if (place == null) {
-            // новый дом, только если кому-то поблизости негде спать
-            if (resident.site() == null && someoneHomeless(registry)) resident.setSite(findSite());
+            if (resident.site() == null) {
+                Blueprint.Kind next = someoneHomeless(registry) ? Blueprint.Kind.HOUSE
+                        : needsWell(registry) ? Blueprint.Kind.WELL : null;
+                if (next != null) {
+                    resident.social().siteKind = next;
+                    resident.setSite(findSite(next));
+                    if (resident.site() == null) nextSearch = level.getGameTime() + 600;
+                }
+            }
             BlockPos site = resident.site();
-            if (site != null && !pickMissing(site)) {
-                registry.addHouse(site.asLong());
+            if (site != null && !pickMissing(site, resident.social().siteKind)) {
+                registry.addBuilt(resident.social().siteKind, site.asLong());
                 resident.setSite(null);
             }
         }
@@ -87,21 +79,33 @@ public class BuildGoal extends Goal {
         return barrel != null;
     }
 
-    private boolean pickMissing(BlockPos house) {
-        for (BlockPos offset : BLUEPRINT) {
-            BlockPos pos = house.offset(offset);
-            if (resident.level().getBlockState(pos).canBeReplaced()) {
-                origin = house;
+    private boolean pickMissing(BlockPos corner, Blueprint.Kind type) {
+        Level level = resident.level();
+        for (Blueprint.Part part : Blueprint.parts(type)) {
+            BlockPos pos = corner.offset(part.offset());
+            BlockState now = level.getBlockState(pos);
+            if (now.canBeReplaced() && !now.is(Blueprint.state(level, part.state()).getBlock())) {
+                origin = corner;
+                kind = type;
                 place = pos;
+                wanted = part.state();
                 return true;
             }
         }
         return false;
     }
 
+    private boolean needsWell(ResidentRegistry registry) {
+        if (registry.built(Blueprint.Kind.HOUSE).length == 0) return false;
+        for (long well : registry.built(Blueprint.Kind.WELL)) {
+            if (BlockPos.of(well).closerThan(resident.home(), 32)) return false;
+        }
+        return true;
+    }
+
     private boolean someoneHomeless(ResidentRegistry registry) {
-        for (long house : registry.houses()) {
-            BlockPos inside = BlockPos.of(house).offset(2, 0, 2);
+        for (long house : registry.built(Blueprint.Kind.HOUSE)) {
+            BlockPos inside = BlockPos.of(house).offset(Blueprint.BED);
             // есть свободное место: его скоро займут, новый дом пока не нужен
             if (inside.closerThan(resident.home(), 24) && registry.occupants(inside) < 2) return false;
         }
@@ -109,23 +113,34 @@ public class BuildGoal extends Goal {
                 r -> r.isAlive() && !r.isChild() && r.social().bed == null).isEmpty();
     }
 
-    private BlockPos findSite() {
+    private BlockPos findSite(Blueprint.Kind type) {
         BlockPos home = resident.home();
-        for (BlockPos pos : BlockPos.withinManhattan(home, 12, 2, 12)) {
-            if (Math.max(Math.abs(pos.getX() - home.getX()), Math.abs(pos.getZ() - home.getZ())) >= 6
-                    && isFree(pos)) return pos.immutable();
+        for (BlockPos pos : BlockPos.withinManhattan(home, 20, 2, 20)) {
+            if (Math.max(Math.abs(pos.getX() - home.getX()), Math.abs(pos.getZ() - home.getZ())) >= 7
+                    && isFree(pos, type)) return pos.immutable();
         }
         return null;
     }
 
-    private boolean isFree(BlockPos origin) {
+    private boolean isFree(BlockPos corner, Blueprint.Kind type) {
         Level level = resident.level();
-        for (int x = 0; x < 5; x++)
-            for (int z = -1; z < 5; z++) { // z = -1: место перед дверью
-                BlockPos floor = origin.offset(x, -1, z);
+        int minX = 0, maxX = 0, minZ = 0, maxZ = 0, maxY = 0;
+        for (Blueprint.Part part : Blueprint.parts(type)) {
+            BlockPos o = part.offset();
+            minX = Math.min(minX, o.getX());
+            maxX = Math.max(maxX, o.getX());
+            minZ = Math.min(minZ, o.getZ());
+            maxZ = Math.max(maxZ, o.getZ());
+            maxY = Math.max(maxY, o.getY());
+        }
+        minZ = Math.min(minZ, Blueprint.stand(type).getZ()); // проход для строителя
+        maxZ = Math.max(maxZ, Blueprint.stand(type).getZ());
+        for (int x = minX; x <= maxX; x++)
+            for (int z = minZ; z <= maxZ; z++) {
+                BlockPos floor = corner.offset(x, -1, z);
                 if (!level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)) return false;
-                for (int y = 0; y < 4; y++) {
-                    BlockState state = level.getBlockState(origin.offset(x, y, z));
+                for (int y = 0; y <= maxY; y++) {
+                    BlockState state = level.getBlockState(corner.offset(x, y, z));
                     if (!state.canBeReplaced() || !state.getFluidState().isEmpty()) return false;
                 }
             }
@@ -159,7 +174,7 @@ public class BuildGoal extends Goal {
 
     /** Точка, где стоит строитель: у бочки или перед дверью снаружи. */
     private BlockPos standPos() {
-        return barrel != null ? barrel : origin.offset(2, 0, -1);
+        return barrel != null ? barrel : origin.offset(Blueprint.stand(kind));
     }
 
     @Override
@@ -206,7 +221,9 @@ public class BuildGoal extends Goal {
             ItemStack planks = planksFrom(container.getItem(i));
             if (planks == null) continue;
             if (!resident.getInventory().canAddItem(planks)) return;
-            container.removeItem(i, 1);
+            int logs = Math.min(8, container.getItem(i).getCount());
+            planks.setCount(logs * 4);
+            container.removeItem(i, logs);
             ItemStack rest = resident.getInventory().addItem(planks);
             if (!rest.isEmpty()) resident.spawnAtLocation(rest);
             return;
@@ -217,11 +234,10 @@ public class BuildGoal extends Goal {
         int slot = plankSlot();
         Level level = resident.level();
         if (slot < 0 || !level.getBlockState(place).canBeReplaced()) return;
-        ItemStack stack = resident.getInventory().getItem(slot);
-        BlockState state = ((BlockItem) stack.getItem()).getBlock().defaultBlockState();
+        BlockState state = Blueprint.state(level, wanted);
         // не замуровывать тех, кто стоит на этом месте
         if (!level.isUnobstructed(state, place, CollisionContext.empty())) return;
-        level.setBlockAndUpdate(place, state);
+        level.setBlock(place, state, Blueprint.FLAGS);
         resident.getInventory().removeItem(slot, 1);
     }
 }

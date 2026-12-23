@@ -69,7 +69,21 @@ public class ResidentRegistry extends SavedData {
         this.houses = houses;
     }
 
-    public long[] houses() { return houses.clone(); }
+    private long[] wells = new long[0];
+
+    long[] built(Blueprint.Kind kind) {
+        return (kind == Blueprint.Kind.HOUSE ? houses : wells).clone();
+    }
+
+    void addBuilt(Blueprint.Kind kind, long origin) {
+        if (kind == Blueprint.Kind.HOUSE) {
+            addHouse(origin);
+        } else if (Arrays.stream(wells).noneMatch(w -> w == origin)) {
+            wells = Arrays.copyOf(wells, wells.length + 1);
+            wells[wells.length - 1] = origin;
+            setDirty();
+        }
+    }
     public long[] markets() { return markets.clone(); }
 
     private static String pair(int a, int b) {
@@ -211,6 +225,7 @@ public class ResidentRegistry extends SavedData {
                             ResidentRegistry registry = new ResidentRegistry(
                                     tag.getCompound("residents"), tag.getLongArray("houses"));
                             registry.markets = tag.getLongArray("markets");
+                            registry.wells = tag.getLongArray("wells");
                             registry.factions = tag.getCompound("factions");
                             registry.relations = tag.getCompound("relations");
                             registry.lastDay = tag.getLong("lastDay");
@@ -235,6 +250,7 @@ public class ResidentRegistry extends SavedData {
         tag.put("residents", residents.copy());
         tag.putLongArray("houses", houses.clone());
         tag.putLongArray("markets", markets.clone());
+        tag.putLongArray("wells", wells.clone());
         tag.put("factions", factions.copy());
         tag.put("relations", relations.copy());
         tag.putLong("lastDay", lastDay);

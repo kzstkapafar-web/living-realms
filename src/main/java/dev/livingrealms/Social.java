@@ -24,6 +24,7 @@ public class Social {
     int childTicks;      // > 0 пока ребёнок
     long lastChild;
     boolean returning;   // торговец идёт домой
+    Blueprint.Kind siteKind = Blueprint.Kind.HOUSE; // что сейчас строится
     int faction;         // 0 = ещё не выбрана
     UUID owner;          // игрок, нанявший жителя
     Order order = Order.HOME;
@@ -78,8 +79,8 @@ public class Social {
     }
 
     private void claimBed(Resident self, ResidentRegistry registry) {
-        for (long house : registry.houses()) {
-            BlockPos inside = BlockPos.of(house).offset(2, 0, 2);
+        for (long house : registry.built(Blueprint.Kind.HOUSE)) {
+            BlockPos inside = BlockPos.of(house).offset(Blueprint.BED);
             if (inside.closerThan(self.home(), 24) && registry.occupants(inside) < 2) {
                 bed = inside;
                 remember("Получил свой дом");
@@ -146,6 +147,7 @@ public class Social {
         tag.putInt("childTicks", childTicks);
         tag.putLong("lastChild", lastChild);
         tag.putBoolean("returning", returning);
+        tag.putString("siteKind", siteKind.name());
         tag.putInt("faction", faction);
         if (owner != null) tag.putUUID("owner", owner);
         tag.putString("order", order.name());
@@ -160,6 +162,7 @@ public class Social {
         childTicks = tag.getInt("childTicks");
         lastChild = tag.getLong("lastChild");
         returning = tag.getBoolean("returning");
+        siteKind = tag.contains("siteKind") ? Blueprint.Kind.valueOf(tag.getString("siteKind")) : Blueprint.Kind.HOUSE;
         faction = tag.getInt("faction");
         owner = tag.hasUUID("owner") ? tag.getUUID("owner") : null;
         order = tag.contains("order") ? Order.valueOf(tag.getString("order")) : Order.HOME;
