@@ -1,0 +1,1 @@
+{"parent":"minecraft:block/block","textures":{"wool":"minecraft:block/white_wool","particle":"minecraft:block/white_wool"},"elements":[{"from":[9,0,1],"to":[16,1,12],"faces":{"down":{"texture":"#wool","cullface":"down"},"up":{"texture":"#wool"},"north":{"texture":"#wool"},"south":{"texture":"#wool"},"west":{"texture":"#wool"},"east":{"texture":"#wool","cullface":"east"}}}]}

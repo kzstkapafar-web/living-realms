@@ -1,0 +1,1 @@
+{"parent":"minecraft:block/block","textures":{"calcite":"minecraft:block/calcite","particle":"minecraft:block/calcite"},"elements":[{"from":[14,3,1],"to":[16,7,2],"faces":{"down":{"texture":"#calcite"},"up":{"texture":"#calcite"},"north":{"texture":"#calcite"},"south":{"texture":"#calcite"},"west":{"texture":"#calcite"},"east":{"texture":"#calcite","cullface":"east"}}}]}

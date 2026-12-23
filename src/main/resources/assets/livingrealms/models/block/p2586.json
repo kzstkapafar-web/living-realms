@@ -1,0 +1,1 @@
+{"parent":"minecraft:block/block","textures":{"iron":"minecraft:block/polished_blackstone","particle":"minecraft:block/polished_blackstone"},"elements":[{"from":[7,13,8],"to":[9,16,10],"faces":{"down":{"texture":"#iron"},"up":{"texture":"#iron","cullface":"up"},"north":{"texture":"#iron"},"south":{"texture":"#iron"},"west":{"texture":"#iron"},"east":{"texture":"#iron"}}}]}

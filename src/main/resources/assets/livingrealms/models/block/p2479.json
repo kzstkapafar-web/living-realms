@@ -1,0 +1,1 @@
+{"parent":"minecraft:block/block","textures":{"spruce":"minecraft:block/spruce_planks","particle":"minecraft:block/spruce_planks"},"elements":[{"from":[11,5,10],"to":[16,7,12],"faces":{"down":{"texture":"#spruce"},"up":{"texture":"#spruce"},"north":{"texture":"#spruce"},"south":{"texture":"#spruce"},"west":{"texture":"#spruce"},"east":{"texture":"#spruce","cullface":"east"}}}]}

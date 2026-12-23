@@ -56,6 +56,7 @@ public class LivingRealms {
 
     public LivingRealms(IEventBus bus) {
         ENTITIES.register(bus);
+        Pieces.BLOCKS.register(bus);
         ITEMS.register(bus);
         NeoForge.EVENT_BUS.addListener((LevelTickEvent.Post e) -> Arrivals.tick(e.getLevel()));
         // /livingrealms war: сразу начать войну, чтобы не ждать дипломатии

@@ -1,0 +1,1 @@
+{"parent":"minecraft:block/block","textures":{"stone":"minecraft:block/stone","particle":"minecraft:block/stone"},"elements":[{"from":[5,0,13],"to":[11,3,16],"faces":{"down":{"texture":"#stone","cullface":"down"},"up":{"texture":"#stone"},"north":{"texture":"#stone"},"south":{"texture":"#stone","cullface":"south"},"west":{"texture":"#stone"},"east":{"texture":"#stone"}}}]}
