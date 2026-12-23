@@ -30,6 +30,7 @@ public class BuildGoal extends Goal {
     private BlockPos origin; // угол дома, над которым идёт работа
     private int ticks;
     private long nextSearch;
+    private final java.util.Set<Blueprint.Kind> noRoom = java.util.EnumSet.noneOf(Blueprint.Kind.class);
 
     public BuildGoal(Resident resident) {
         this.resident = resident;
@@ -53,17 +54,19 @@ public class BuildGoal extends Goal {
         for (Blueprint.Kind type : Blueprint.Kind.values()) {
             for (long done : registry.built(type)) {
                 BlockPos pos = BlockPos.of(done);
-                if (place == null && pos.closerThan(resident.home(), 32)) pickMissing(pos, type);
+                if (place == null && pos.closerThan(resident.home(), 48)) pickMissing(pos, type);
             }
         }
         if (place == null) {
             if (resident.site() == null) {
-                Blueprint.Kind next = someoneHomeless(registry) ? Blueprint.Kind.HOUSE
-                        : needsWell(registry) ? Blueprint.Kind.WELL : null;
+                Blueprint.Kind next = someoneHomeless(registry) ? Blueprint.Kind.HOUSE : nextPublic(registry);
                 if (next != null) {
                     resident.social().siteKind = next;
                     resident.setSite(findSite(next));
-                    if (resident.site() == null) nextSearch = level.getGameTime() + 600;
+                    if (resident.site() == null) {
+                        noRoom.add(next); // нет ровного места: пока пропустить
+                        nextSearch = level.getGameTime() + 200;
+                    }
                 }
             }
             BlockPos site = resident.site();
@@ -95,12 +98,16 @@ public class BuildGoal extends Goal {
         return false;
     }
 
-    private boolean needsWell(ResidentRegistry registry) {
-        if (registry.built(Blueprint.Kind.HOUSE).length == 0) return false;
-        for (long well : registry.built(Blueprint.Kind.WELL)) {
-            if (BlockPos.of(well).closerThan(resident.home(), 32)) return false;
+    /** Следующая общая постройка, которой у поселения ещё нет. */
+    private Blueprint.Kind nextPublic(ResidentRegistry registry) {
+        if (registry.built(Blueprint.Kind.HOUSE).length == 0) return null;
+        for (Blueprint.Kind type : Blueprint.Kind.values()) {
+            if (type == Blueprint.Kind.HOUSE || noRoom.contains(type)) continue;
+            boolean exists = java.util.Arrays.stream(registry.built(type))
+                    .anyMatch(o -> BlockPos.of(o).closerThan(resident.home(), 64));
+            if (!exists) return type;
         }
-        return true;
+        return null;
     }
 
     private boolean someoneHomeless(ResidentRegistry registry) {
@@ -115,7 +122,7 @@ public class BuildGoal extends Goal {
 
     private BlockPos findSite(Blueprint.Kind type) {
         BlockPos home = resident.home();
-        for (BlockPos pos : BlockPos.withinManhattan(home, 20, 2, 20)) {
+        for (BlockPos pos : BlockPos.withinManhattan(home, 40, 3, 40)) {
             if (Math.max(Math.abs(pos.getX() - home.getX()), Math.abs(pos.getZ() - home.getZ())) >= 7
                     && isFree(pos, type)) return pos.immutable();
         }
@@ -124,22 +131,14 @@ public class BuildGoal extends Goal {
 
     private boolean isFree(BlockPos corner, Blueprint.Kind type) {
         Level level = resident.level();
-        int minX = 0, maxX = 0, minZ = 0, maxZ = 0, maxY = 0;
-        for (Blueprint.Part part : Blueprint.parts(type)) {
-            BlockPos o = part.offset();
-            minX = Math.min(minX, o.getX());
-            maxX = Math.max(maxX, o.getX());
-            minZ = Math.min(minZ, o.getZ());
-            maxZ = Math.max(maxZ, o.getZ());
-            maxY = Math.max(maxY, o.getY());
-        }
-        minZ = Math.min(minZ, Blueprint.stand(type).getZ()); // проход для строителя
-        maxZ = Math.max(maxZ, Blueprint.stand(type).getZ());
-        for (int x = minX; x <= maxX; x++)
-            for (int z = minZ; z <= maxZ; z++) {
+        int[] b = Blueprint.bounds(type);
+        for (int x = b[0]; x <= b[1]; x++)
+            for (int z = b[4]; z <= b[5] + 1; z++) { // +1: проход для строителя
                 BlockPos floor = corner.offset(x, -1, z);
-                if (!level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)) return false;
-                for (int y = 0; y <= maxY; y++) {
+                if (!level.isLoaded(floor) || !level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)) {
+                    return false;
+                }
+                for (int y = 0; y <= b[3]; y++) {
                     BlockState state = level.getBlockState(corner.offset(x, y, z));
                     if (!state.canBeReplaced() || !state.getFluidState().isEmpty()) return false;
                 }

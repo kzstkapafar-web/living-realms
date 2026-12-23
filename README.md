@@ -39,8 +39,9 @@
 - Летопись: `/livingrealms history`
 
 ## Постройки из блоков (не проверено сборкой)
-- Дом и колодец строятся по чертежам; каждый блок пока стоит одну доску
-- Мгновенно для проверки: `/livingrealms build house` и `/livingrealms build well`
+- 26 чертежей; поселение строит их по очереди, каждый блок стоит одну доску
+- Проверка: `/livingrealms build <название>` или `/livingrealms build all`
+- Чертежи генерируются: `python3 tools/export.py` (эскизы в `tools/designs.py`)
 
 ## Сборка
 Каждый push собирается в GitHub Actions; готовый jar лежит в артефактах запуска.

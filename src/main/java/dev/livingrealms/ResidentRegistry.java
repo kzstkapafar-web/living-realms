@@ -21,7 +21,6 @@ import java.util.UUID;
 public class ResidentRegistry extends SavedData {
     private final CompoundTag residents;
 
-    private long[] houses;
     private long[] markets = new long[0]; // бочки поселений
     private CompoundTag factions = new CompoundTag(); // id -> {name, reputation}
     private CompoundTag relations = new CompoundTag(); // "1-2" -> от -100 до 100, "1-2w" -> идёт ли война
@@ -64,26 +63,25 @@ public class ResidentRegistry extends SavedData {
     }
     private static final String[] FACTIONS = {"Речной Дол", "Дубовый Край", "Каменный Брод", "Янтарный Холм"};
 
-    private ResidentRegistry(CompoundTag residents, long[] houses) {
+    private ResidentRegistry(CompoundTag residents) {
         this.residents = residents;
-        this.houses = houses;
     }
 
-    private long[] wells = new long[0];
+    private CompoundTag built = new CompoundTag(); // вид постройки -> углы
 
     long[] built(Blueprint.Kind kind) {
-        return (kind == Blueprint.Kind.HOUSE ? houses : wells).clone();
+        return built.getLongArray(kind.id()).clone();
     }
 
     void addBuilt(Blueprint.Kind kind, long origin) {
-        if (kind == Blueprint.Kind.HOUSE) {
-            addHouse(origin);
-        } else if (Arrays.stream(wells).noneMatch(w -> w == origin)) {
-            wells = Arrays.copyOf(wells, wells.length + 1);
-            wells[wells.length - 1] = origin;
-            setDirty();
-        }
+        long[] old = built.getLongArray(kind.id());
+        if (Arrays.stream(old).anyMatch(o -> o == origin)) return;
+        long[] more = Arrays.copyOf(old, old.length + 1);
+        more[old.length] = origin;
+        built.putLongArray(kind.id(), more);
+        setDirty();
     }
+
     public long[] markets() { return markets.clone(); }
 
     private static String pair(int a, int b) {
@@ -195,12 +193,6 @@ public class ResidentRegistry extends SavedData {
         setDirty();
     }
 
-    public void addHouse(long origin) {
-        if (Arrays.stream(houses).anyMatch(h -> h == origin)) return;
-        houses = Arrays.copyOf(houses, houses.length + 1);
-        houses[houses.length - 1] = origin;
-        setDirty();
-    }
 
     /** Сколько живых взрослых спит в этом месте. */
     public int occupants(BlockPos bed) {
@@ -220,12 +212,11 @@ public class ResidentRegistry extends SavedData {
     public static ResidentRegistry get(ServerLevel level) {
         return level.getServer().overworld().getDataStorage().computeIfAbsent(
                 new SavedData.Factory<>(
-                        () -> new ResidentRegistry(new CompoundTag(), new long[0]),
+                        () -> new ResidentRegistry(new CompoundTag()),
                         (tag, lookup) -> {
-                            ResidentRegistry registry = new ResidentRegistry(
-                                    tag.getCompound("residents"), tag.getLongArray("houses"));
+                            ResidentRegistry registry = new ResidentRegistry(tag.getCompound("residents"));
                             registry.markets = tag.getLongArray("markets");
-                            registry.wells = tag.getLongArray("wells");
+                            registry.built = tag.getCompound("built");
                             registry.factions = tag.getCompound("factions");
                             registry.relations = tag.getCompound("relations");
                             registry.lastDay = tag.getLong("lastDay");
@@ -248,9 +239,8 @@ public class ResidentRegistry extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider lookup) {
         tag.put("residents", residents.copy());
-        tag.putLongArray("houses", houses.clone());
         tag.putLongArray("markets", markets.clone());
-        tag.putLongArray("wells", wells.clone());
+        tag.put("built", built.copy());
         tag.put("factions", factions.copy());
         tag.put("relations", relations.copy());
         tag.putLong("lastDay", lastDay);
