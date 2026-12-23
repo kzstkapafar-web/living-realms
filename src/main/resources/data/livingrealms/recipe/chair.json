@@ -1,1 +1,0 @@
-{"type": "minecraft:crafting_shaped", "pattern": ["P ", "PP", "SS"], "key": {"P": {"item": "minecraft:oak_planks"}, "S": {"item": "minecraft:stick"}}, "result": {"id": "livingrealms:chair", "count": 4}}
