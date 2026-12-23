@@ -1,1 +1,0 @@
-{"parent":"minecraft:block/block","textures":{"lamp":"minecraft:block/shroomlight","particle":"minecraft:block/shroomlight"},"elements":[{"from":[7,10,10],"to":[12,16,16],"faces":{"down":{"texture":"#lamp"},"up":{"texture":"#lamp","cullface":"up"},"north":{"texture":"#lamp"},"south":{"texture":"#lamp","cullface":"south"},"west":{"texture":"#lamp"},"east":{"texture":"#lamp"}}}]}

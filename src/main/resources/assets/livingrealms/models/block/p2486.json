@@ -1,1 +1,0 @@
-{"parent":"minecraft:block/block","textures":{"hay":"minecraft:block/hay_block_side","particle":"minecraft:block/hay_block_side"},"elements":[{"from":[0,0,8],"to":[2,2,14],"faces":{"down":{"texture":"#hay","cullface":"down"},"up":{"texture":"#hay"},"north":{"texture":"#hay"},"south":{"texture":"#hay"},"west":{"texture":"#hay","cullface":"west"},"east":{"texture":"#hay"}}}]}
