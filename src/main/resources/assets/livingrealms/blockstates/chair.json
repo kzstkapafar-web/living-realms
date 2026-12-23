@@ -1,1 +1,0 @@
-{"variants": {"facing=north": {"model": "livingrealms:block/chair"}, "facing=east": {"model": "livingrealms:block/chair", "y": 90}, "facing=south": {"model": "livingrealms:block/chair", "y": 180}, "facing=west": {"model": "livingrealms:block/chair", "y": 270}}}
